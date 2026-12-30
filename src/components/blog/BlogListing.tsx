@@ -1,8 +1,8 @@
 import { ArrowUpRight, BookOpen } from "lucide-react";
 import { BlogImage } from "@/components/blog/BlogImage";
-import { formatBlogDate, type BlogPost } from "@/lib/blog";
+import { formatBlogDate, type BlogCard } from "@/lib/blog";
 
-function PostMeta({ post }: { post: BlogPost }) {
+function PostMeta({ post }: { post: BlogCard }) {
   const date = formatBlogDate(post.publishedAt);
   const items = [post.category, date].filter(Boolean);
 
@@ -20,7 +20,7 @@ function PostMeta({ post }: { post: BlogPost }) {
   );
 }
 
-function FeaturedStory({ post }: { post: BlogPost }) {
+function FeaturedStory({ post }: { post: BlogCard }) {
   return (
     <article className="border-y border-dark/10 py-8 md:py-12">
       <a
@@ -64,7 +64,7 @@ function FeaturedStory({ post }: { post: BlogPost }) {
   );
 }
 
-function StoryCard({ post }: { post: BlogPost }) {
+function StoryCard({ post }: { post: BlogCard }) {
   return (
     <article className="group border-b border-dark/10 pb-10">
       <a
@@ -97,7 +97,7 @@ function StoryCard({ post }: { post: BlogPost }) {
   );
 }
 
-export function BlogListing({ posts }: { posts: BlogPost[] }) {
+export function BlogListing({ posts }: { posts: BlogCard[] }) {
   if (posts.length === 0) {
     return (
       <div className="border-y border-dark/10 py-24 text-center" role="status">

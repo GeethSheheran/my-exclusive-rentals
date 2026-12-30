@@ -17,9 +17,13 @@ RewriteRule ^blog/__article(?:/.*)?$ - [R=404,L]
 RewriteRule ^blog/([a-z0-9][a-z0-9-]*)/index\.html$ /blog/$1/ [R=301,L]
 RewriteRule ^blog/([a-z0-9][a-z0-9-]*)$ /blog/$1/ [R=301,L]
 
-# Enable server-rendered articles and a live sitemap once the cPanel config is installed.
+# Keep the directory index and its aliases on the same live listing.
+RewriteCond %{THE_REQUEST} \s/+blog(?:/index\.html)?(?:[?\s]) [NC]
+RewriteRule ^blog(?:/index\.html)?$ /blog/ [R=301,L]
+
+# Enable live blog HTML and both sitemaps when the private config is installed.
 RewriteCond %{DOCUMENT_ROOT}/../my-exclusive-rentals-blog.php -f
-RewriteRule ^(?:blog/[a-z0-9][a-z0-9-]*/|sitemap\.xml)$ blog-render.php [END]
+RewriteRule ^(?:blog/|blog/[a-z0-9][a-z0-9-]*/|(?:blog/)?sitemap\.xml)$ blog-render.php [END]
 
 # Always use the live Firebase template, even if an old article directory exists.
 # END prevents the internal shell request from going through these rules again.

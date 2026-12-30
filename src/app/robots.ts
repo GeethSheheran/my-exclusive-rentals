@@ -29,6 +29,6 @@ export default function robots(): MetadataRoute.Robots {
       },
     ],
     host: SITE_URL,
-    sitemap: absoluteUrl("/sitemap.xml"),
+    sitemap: [absoluteUrl("/sitemap.xml"), absoluteUrl("/blog/sitemap.xml")],
   };
 }

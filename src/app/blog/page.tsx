@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { BlogIndexClient } from "@/components/blog/BlogIndexClient";
-import { getPublishedPosts } from "@/lib/blog";
+import { getPublishedPosts, toBlogCard } from "@/lib/blog";
 import { buildPageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-static";
@@ -46,7 +46,7 @@ export default async function BlogPage() {
             </div>
           </div>
 
-          <BlogIndexClient initialPosts={posts} />
+          <BlogIndexClient initialPosts={posts.map(toBlogCard)} />
         </div>
       </section>
 

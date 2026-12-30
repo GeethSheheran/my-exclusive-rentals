@@ -10,7 +10,7 @@ function escapeHtml(string $value): string
     return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
-function publishedPosts(array $config, ?string $slug = null): array
+function publishedPosts(array $config, ?string $slug = null, bool $listing = false): array
 {
     $project = $config['projectId'] ?? '';
     $site = $config['siteId'] ?? '';
@@ -36,7 +36,9 @@ function publishedPosts(array $config, ?string $slug = null): array
     } else {
         $query['select'] = ['fields' => array_map(
             static fn (string $field): array => ['fieldPath' => $field],
-            ['slug', 'canonicalUrl', 'publishedAt', 'updatedAt']
+            $listing
+                ? ['slug', 'title', 'excerpt', 'imageUrl', 'imageAlt', 'category', 'featured', 'publishedAt']
+                : ['slug', 'canonicalUrl', 'publishedAt', 'updatedAt']
         )];
         $query['orderBy'] = [['field' => ['fieldPath' => 'publishedAt'], 'direction' => 'DESCENDING']];
     }
@@ -72,6 +74,7 @@ function publishedPosts(array $config, ?string $slug = null): array
             $post[$field] = trim($fields[$field]['stringValue'] ?? $fields[$field]['timestampValue'] ?? '');
         }
         $post['title'] = $post['title'] ?: 'Untitled story';
+        $post['featured'] = ($fields['featured']['booleanValue'] ?? false) === true;
         $post['tags'] = array_filter(array_column($fields['tags']['arrayValue']['values'] ?? [], 'stringValue'), 'strlen');
         $postSlug = $post['slug'];
         if (!preg_match('~^' . BLOG_SLUG . '$~D', $postSlug) || ($slug !== null && $postSlug !== $slug)) {
@@ -218,6 +221,94 @@ function renderArticle(string $shell, array $post): string
     return $html;
 }
 
+function listingCard(array $post, bool $featured): string
+{
+    $image = absoluteBlogUrl($post['imageUrl']);
+    $date = blogDate($post['publishedAt'])?->format('j F Y');
+    $meta = array_values(array_filter([$post['category'], $date]));
+    // Match the featured and regular card dimensions while the browser loads the live feed.
+    $linkClass = $featured ? 'grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center lg:gap-16' : 'block';
+    $headingClass = $featured
+        ? 'mt-6 text-4xl leading-[1.06] md:text-5xl'
+        : 'mt-5 text-3xl leading-tight md:text-4xl';
+    $excerptClass = $featured
+        ? 'mt-7 max-w-xl text-dark/60 md:text-lg'
+        : 'mt-4 line-clamp-3 text-dark/55';
+    $actionClass = $featured
+        ? 'mt-9 gap-3 text-xs tracking-[0.22em] text-dark'
+        : 'mt-6 gap-2 text-[11px] tracking-[0.2em] text-gold';
+    ob_start();
+    ?>
+    <article class="<?= $featured ? 'border-y border-dark/10 py-8 md:py-12' : 'border-b border-dark/10 pb-10' ?>">
+      <a href="/blog/<?= escapeHtml($post['slug']) ?>/"
+         class="group focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-8 <?= $linkClass ?>">
+        <div class="relative aspect-[4/3] overflow-hidden bg-soft-gray <?= $featured ? 'lg:col-span-7 lg:aspect-[16/10]' : 'mb-7' ?>">
+          <?php if ($image !== ''): ?>
+            <img class="absolute inset-0 h-full w-full object-cover"
+                 src="<?= escapeHtml($image) ?>" alt="<?= escapeHtml($post['imageAlt'] ?: $post['title']) ?>"
+                 <?= $featured ? 'fetchpriority="high"' : 'loading="lazy"' ?>>
+          <?php endif; ?>
+        </div>
+        <div class="<?= $featured ? 'lg:col-span-5' : '' ?>">
+          <?php if ($featured): ?>
+            <span class="mb-6 block font-sans text-[11px] font-bold uppercase tracking-[0.3em] text-gold">Featured story</span>
+          <?php endif; ?>
+          <?php if ($meta): ?>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-2 font-sans text-[11px] font-semibold uppercase tracking-[0.18em] text-dark/45">
+              <?php foreach ($meta as $index => $item): ?>
+                <?php if ($index): ?><span aria-hidden="true" class="h-px w-5 bg-gold/60"></span><?php endif; ?>
+                <span><?= escapeHtml($item) ?></span>
+              <?php endforeach; ?>
+            </div>
+          <?php endif; ?>
+          <h2 class="break-words font-serif text-dark group-hover:text-gold <?= $headingClass ?>">
+            <?= escapeHtml($post['title']) ?>
+          </h2>
+          <?php if ($post['excerpt'] !== ''): ?>
+            <p class="font-sans text-base font-light leading-relaxed <?= $excerptClass ?>"><?= escapeHtml($post['excerpt']) ?></p>
+          <?php endif; ?>
+          <span class="inline-flex items-center font-sans font-bold uppercase <?= $actionClass ?>">
+            <?= $featured ? 'Read the story' : 'Continue reading' ?>
+            <span aria-hidden="true" class="text-gold">↗</span>
+          </span>
+        </div>
+      </a>
+    </article>
+    <?php
+    return ob_get_clean();
+}
+
+function renderListing(string $shell, array $posts): string
+{
+    $start = strpos($shell, '<div id="blog-listing">');
+    $end = strpos($shell, '<template id="blog-listing-end">');
+    if ($start === false || $end === false || $start >= $end) {
+        throw new RuntimeException('Blog listing requires a matching Next.js export');
+    }
+
+    if ($posts === []) {
+        $cards = '<div class="py-24 text-center" role="status"><h2>Stories are on their way</h2><p>There are no published blog posts yet. Please return soon for travel notes, local guides, and stories from our stays.</p></div>';
+    } else {
+        $featured = array_key_first($posts);
+        foreach ($posts as $slug => $post) {
+            if ($post['featured']) {
+                $featured = $slug;
+                break;
+            }
+        }
+        $cards = listingCard($posts[$featured], true);
+        unset($posts[$featured]);
+        if ($posts) {
+            $cards .= '<div class="grid grid-cols-1 gap-x-10 gap-y-14 pt-16 md:grid-cols-2 md:pt-24 lg:grid-cols-3 lg:gap-x-12 lg:gap-y-20">';
+            foreach ($posts as $post) {
+                $cards .= listingCard($post, false);
+            }
+            $cards .= '</div>';
+        }
+    }
+    return substr_replace($shell, '<div id="live-blog-listing">' . $cards . '</div>', $start, $end - $start);
+}
+
 function renderSitemap(string $staticSitemap, array $posts): string
 {
     $xml = new DOMDocument();
@@ -267,17 +358,24 @@ function renderSitemap(string $staticSitemap, array $posts): string
 try {
     $path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
     header('Cache-Control: no-store');
-    $sitemap = $path === '/sitemap.xml';
-    if (!$sitemap && (!is_string($path) || !preg_match('~^/blog/(' . BLOG_SLUG . ')/$~D', $path, $match))) {
+    $sitemap = in_array($path, ['/sitemap.xml', '/blog/sitemap.xml'], true);
+    $listing = $path === '/blog/';
+    if (!$sitemap && !$listing && (!is_string($path) || !preg_match('~^/blog/(' . BLOG_SLUG . ')/$~D', $path, $match))) {
         http_response_code(404);
         readfile(__DIR__ . '/404.html');
         return;
     }
     $config = require dirname(__DIR__) . '/my-exclusive-rentals-blog.php';
     if ($sitemap) {
-        $xml = renderSitemap(file_get_contents(__DIR__ . '/sitemap.xml'), publishedPosts($config));
+        $xml = renderSitemap(file_get_contents(__DIR__ . $path), publishedPosts($config));
         header('Content-Type: application/xml; charset=utf-8');
         echo $xml;
+        return;
+    }
+
+    if ($listing) {
+        header('Content-Type: text/html; charset=utf-8');
+        echo renderListing(file_get_contents(__DIR__ . '/blog/index.html'), publishedPosts($config, listing: true));
         return;
     }
 

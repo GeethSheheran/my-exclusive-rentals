@@ -45,3 +45,7 @@ body {
 body:has(#server-blog-content) [data-site-splash] {
   display: none;
 }
+
+body:has(#blog-listing, #live-blog-listing) [data-site-splash] {
+  display: none;
+}

@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, type ComponentPropsWithoutRef } from 'react';
 import { motion, useScroll, useMotionValueEvent, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { Menu, X, ChevronDown, ArrowRight } from 'lucide-react';
@@ -37,6 +37,11 @@ const STAYS = [
     }
 ];
 
+function NavLink({ href, ...props }: ComponentPropsWithoutRef<'a'> & { href: string }) {
+    // A document request lets Apache serve the fresh listing instead of a prefetched export.
+    return href === '/blog/' ? <a href={href} {...props} /> : <Link href={href} {...props} />;
+}
+
 export function Header() {
     const [isScrolled, setIsScrolled] = useState(false);
     const { scrollY } = useScroll();
@@ -53,7 +58,7 @@ export function Header() {
         { name: 'Home', href: '/' },
         { name: 'About Us', href: '/about-us' },
         { name: 'Our Stay', href: '/our-stay' }, // This will be the dropdown trigger
-        { name: 'Blog', href: '/blog' },
+        { name: 'Blog', href: '/blog/' },
         { name: 'Contact', href: '/contact' },
     ];
 
@@ -207,7 +212,7 @@ export function Header() {
                                 </div>
                             ) : (
                                 // Regular Nav Links
-                                <Link
+                                <NavLink
                                     key={link.name}
                                     href={link.href}
                                     className="relative px-5 py-2 group"
@@ -219,7 +224,7 @@ export function Header() {
                                         {link.name}
                                     </span>
                                     <span className="absolute inset-0 bg-gold/10 rounded-full scale-75 opacity-0 group-hover:opacity-100 group-hover:scale-100 transition-all duration-300 ease-out -z-0" />
-                                </Link>
+                                </NavLink>
                             )
                         ))}
                     </nav>
@@ -311,13 +316,13 @@ export function Header() {
                                 </AnimatePresence>
                             </div>
                         ) : (
-                            <Link
+                            <NavLink
                                 href={link.href}
                                 className="text-3xl font-serif text-dark hover:text-gold transition-colors"
                                 onClick={() => setIsMobileMenuOpen(false)}
                             >
                                 {link.name}
-                            </Link>
+                            </NavLink>
                         )}
                     </motion.div>
                 ))}

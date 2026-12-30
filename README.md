@@ -1,7 +1,7 @@
 # My Exclusive Rentals
 
-Next.js site exported to `out/` for Apache/cPanel. PHP can render blog articles
-and the sitemap on cPanel. The Next.js export runs without a Node.js process.
+Next.js site exported to `out/` for Apache/cPanel. PHP renders the blog listing,
+articles and both sitemaps. The Next.js export runs without a Node.js process.
 
 ## Publishing from the dashboard
 
@@ -10,11 +10,10 @@ or refresh. Open tabs also refresh when focused and every 60 seconds while
 visible. Edits and unpublishing follow the same process. **No per-post rebuild,
 file upload, deployment, or restart is needed.**
 
-The blog listing includes a build-time snapshot for initial discovery, then
-replaces it with current published Firebase posts. Each article loads its current
-content from Firebase on each request. PHP inserts the article into the exported
-Next.js shell. The existing browser refreshes continue to pick up edits and
-unpublishing for open tabs.
+With the private PHP config enabled, each request to `/blog/` returns HTML with
+the current published article cards and links. Each article URL returns the
+full story in the shared Next.js template. The browser keeps the server's
+cards visible until its first successful Firebase refresh.
 
 ## Build and deploy (one time for this fix, then for code/design changes)
 
@@ -26,8 +25,9 @@ npm run check:seo
 npm run test:blog
 ```
 
-Build with the Firebase settings in `.env.local` (never upload the environment
-file). The existing names are supported:
+Use `npm run build` so the prebuild step clears Next.js's saved fetch responses
+before generating the fallback listing and sitemaps. Build with the Firebase
+settings in `.env.local` (never upload the environment file).
 
 ```dotenv
 FIREBASE_API_KEY=your-firebase-web-api-key
@@ -49,7 +49,7 @@ serves stale exported article files. Preserve any host-managed PHP/Passenger or
 other unrelated directives when merging the supplied Apache rules.
 
 The new article rule takes precedence over old exported article directories.
-Upload the new assets and shell before switching `.htaccess` and the blog listing.
+Upload the assets, HTML, PHP handler and XML files before switching `.htaccess`.
 Do not upload `.next/`, source files, `.env.local`, or `node_modules`. The site
 needs no Node.js process in production. `npm start` previews the static export
 and the browser publishing flow locally.
@@ -69,8 +69,9 @@ return [
 
 Apache enables the PHP routes when this file exists. PHP uses the same public
 Firestore read rules and needs outbound HTTPS access to
-`firestore.googleapis.com`. Remove the config file to restore the browser-only
-article route and the exported sitemap while investigating a server error.
+`firestore.googleapis.com`. Rename the private config to
+`my-exclusive-rentals-blog.php.disabled` to restore browser-based publishing
+and both exported sitemaps while investigating a server error.
 
 After deployment, open a newly published slug directly and refresh it. Confirm
 its content, title, and canonical load. Do not enable stale HTML caching on the
@@ -81,11 +82,13 @@ blog or the shared shell. Firebase calls fetch current server data.
 - PHP serves the article, title, description, canonical, and structured data in
   the first response at the existing URL. A confirmed missing or unpublished
   slug returns HTTP 404. A Firestore error returns HTTP 503.
-- PHP refreshes the article URLs in `/sitemap.xml` from Firestore on request and
-  keeps the non-blog URLs from the exported sitemap.
-- After enabling the PHP routes, publish a test post and confirm that its URL
-  works with JavaScript disabled, appears in `/sitemap.xml`, and returns HTTP 404
-  after unpublishing. Check the HTML with Search Console URL Inspection.
+- PHP refreshes `/sitemap.xml` and `/blog/sitemap.xml` from Firestore on request.
+  The main sitemap covers the full site. The blog sitemap contains the listing
+  and canonical published article URLs. Both are advertised in `/robots.txt`.
+- After enabling PHP, verify a newly published article with JavaScript disabled.
+  Check the link on `/blog/`, the article body, and its URL in both sitemaps.
+  Unpublishing should remove the link and both sitemap entries and return HTTP
+  404 for the article. Use Search Console URL Inspection to check the live HTML.
 
 ## Verification
 

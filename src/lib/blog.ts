@@ -33,6 +33,23 @@ export interface BlogPost {
   publishedAt: string | null;
 }
 
+// Keep full article text and metadata out of the exported listing's hydration data.
+export function toBlogCard(post: BlogPost) {
+  return {
+    id: post.id,
+    title: post.title,
+    slug: post.slug,
+    category: post.category,
+    publishedAt: post.publishedAt,
+    imageUrl: post.imageUrl,
+    imageAlt: post.imageAlt,
+    excerpt: post.excerpt,
+    featured: post.featured,
+  };
+}
+
+export type BlogCard = ReturnType<typeof toBlogCard>;
+
 function getBlogSiteId(): string {
   const siteId = (
     process.env.NEXT_PUBLIC_BLOG_SITE_ID ?? process.env.BLOG_SITE_ID

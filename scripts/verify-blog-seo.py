@@ -56,7 +56,15 @@ urls = [node.text for node in ET.parse(root / "sitemap.xml").findall(".//{*}loc"
 articles = {url for url in urls if urlsplit(url).path.startswith("/blog/") and urlsplit(url).path != "/blog/"}
 assert articles, "No articles in the build-time sitemap."
 assert len(urls) == len(set(urls)), "Duplicate sitemap URLs."
-listing = Page((root / "blog/index.html").read_text())
+section = [node.text for node in ET.parse(root / "blog/sitemap.xml").findall(".//{*}loc")]
+assert sorted(section) == sorted(articles | {f"{site}/blog/"}), "Blog sitemap coverage mismatch."
+assert f"Sitemap: {site}/blog/sitemap.xml" in (root / "robots.txt").read_text()
+listing_html = (root / "blog/index.html").read_text()
+start = '<div id="blog-listing">'
+end = '<template id="blog-listing-end">'
+assert listing_html.count(start) == listing_html.count(end) == 1, "Missing or duplicate PHP listing slots."
+assert listing_html.index(start) < listing_html.index(end), "Invalid PHP listing slot order."
+listing = Page(listing_html)
 assert listing.canonicals == [f"{site}/blog/"]
 for url in articles:
     assert urlsplit(url).path in listing.links, f"Build-time article missing from initial listing: {url}"
@@ -68,6 +76,6 @@ assert f"Sitemap: {site}/sitemap.xml" in (root / "robots.txt").read_text()
 assert "noindex" in Page((root / "404.html").read_text()).meta.get("robots", "")
 assert (root / ".htaccess").exists(), "Apache routing file missing from export."
 assert "blog/__article/index.html [END]" in (root / ".htaccess").read_text()
-print(f"PASS: initial listing and sitemap include {len(articles)} published posts.")
+print(f"PASS: the initial listing and both sitemaps include {len(articles)} published posts.")
 print("PASS: article shell has no conflicting canonical/noindex; robots and Apache routing are exported.")
 print("Run npm run test:blog to verify live Firebase loading and rendered article SEO in a browser.")

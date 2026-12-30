@@ -1,21 +1,12 @@
 // src/app/sitemap.ts
 import type { MetadataRoute } from "next";
 import { VILLAS } from "@/data/villas";
-import { getPublishedPosts } from "@/lib/blog";
+import blogSitemap from "@/app/blog/sitemap";
 import { absoluteUrl } from "@/lib/seo";
 
 export const dynamic = "force-static";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  // Static hosting: capture currently published URLs at build time. New posts
-  // are discoverable through the live listing without waiting for another build.
-  const posts = await getPublishedPosts();
-  const latestPostUpdate = posts
-    .map((post) => post.updatedAt || post.publishedAt)
-    .filter((date): date is string => Boolean(date))
-    .sort()
-    .at(-1);
-
   const staticRoutes: MetadataRoute.Sitemap = [
     {
       url: absoluteUrl("/"),
@@ -37,12 +28,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "monthly",
       priority: 0.5,
     },
-    {
-      url: absoluteUrl("/blog/"),
-      lastModified: latestPostUpdate,
-      changeFrequency: "daily",
-      priority: 0.8,
-    },
   ];
 
   const villaRoutes: MetadataRoute.Sitemap = VILLAS.map((villa) => ({
@@ -51,12 +36,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.9,
   }));
 
-  const blogRoutes: MetadataRoute.Sitemap = posts.map((post) => ({
-    url: absoluteUrl(`/blog/${post.slug}/`),
-    lastModified: post.updatedAt || post.publishedAt || undefined,
-    changeFrequency: "monthly",
-    priority: 0.7,
-  }));
-
+  const blogRoutes = await blogSitemap();
   return [...staticRoutes, ...villaRoutes, ...blogRoutes];
 }

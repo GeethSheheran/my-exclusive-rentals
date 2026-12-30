@@ -65,7 +65,7 @@ export function Footer() {
                                 const href = item === 'Our Stays'
                                     ? '/our-stay'
                                     : item === 'Blog'
-                                        ? '/blog'
+                                        ? '/blog/'
                                         : item === 'About Us'
                                             ? '/about-us'
                                             : '/contact';
